@@ -1,0 +1,222 @@
+{% extends "layouts/base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block page_title %}Transactions{% endblock %}
+
+{% block content %}
+<div style="display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="display: flex; gap: 0.5rem;">
+    <button type="button" class="btn btn-primary" id="addTxBtn">
+      <i class="fa-solid fa-plus"></i> Add Transaction
+    </button>
+    <button type="button" class="btn btn-outline" id="addCatBtn">
+      <i class="fa-solid fa-tag"></i> Custom Category
+    </button>
+  </div>
+  <a href="{{ url_for('reports.export_csv') }}" class="btn btn-outline">
+    <i class="fa-solid fa-download"></i> Export CSV
+  </a>
+</div>
+
+<!-- Search & Filters -->
+<div class="card" style="margin-bottom: 1.25rem;">
+  <form id="filterForm" method="GET" action="{{ url_for('transactions.index') }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Search Name</label>
+        <input type="text" name="search" class="form-control" placeholder="Search title..." value="{{ filters.get('search', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Type</label>
+        <select name="type" class="form-control">
+          <option value="">All Types</option>
+          <option value="expense" {% if filters.get('type') == 'expense' %}selected{% endif %}>Expense</option>
+          <option value="income" {% if filters.get('type') == 'income' %}selected{% endif %}>Income</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select name="category_id" class="form-control">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if filters.get('category_id') == cat.id|string %}selected{% endif %}>{{ cat.name }} ({{ cat.type|title }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>From Date</label>
+        <input type="date" name="start_date" class="form-control" value="{{ filters.get('start_date', '') }}">
+      </div>
+      <div class="form-group">
+        <label>To Date</label>
+        <input type="date" name="end_date" class="form-control" value="{{ filters.get('end_date', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Sort By</label>
+        <div style="display: flex; gap: 0.4rem;">
+          <select name="sort_by" class="form-control">
+            <option value="date" {% if filters.get('sort_by', 'date') == 'date' %}selected{% endif %}>Date</option>
+            <option value="amount" {% if filters.get('sort_by') == 'amount' %}selected{% endif %}>Amount</option>
+          </select>
+          <select name="sort_dir" class="form-control">
+            <option value="desc" {% if filters.get('sort_dir', 'desc') == 'desc' %}selected{% endif %}>Desc</option>
+            <option value="asc" {% if filters.get('sort_dir') == 'asc' %}selected{% endif %}>Asc</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+      <a href="{{ url_for('transactions.index') }}" class="btn btn-outline btn-sm">Reset</a>
+      <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter"></i> Apply Filters</button>
+    </div>
+  </form>
+</div>
+
+<!-- Transactions Table -->
+<div class="card">
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Type</th>
+          <th>Amount</th>
+          <th>Date</th>
+          <th>Payment Method</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="txTableBody">
+        {% for tx in transactions %}
+        <tr data-tx='{{ tx.to_dict()|tojson }}'>
+          <td>
+            <div style="font-weight: 500;">{{ tx.title }}</div>
+            {% if tx.description %}
+            <div class="text-muted" style="font-size: 0.78rem;">{{ tx.description }}</div>
+            {% endif %}
+          </td>
+          <td><i class="fa-solid {{ tx.category.icon }}" style="color: {{ tx.category.color }};"></i> {{ tx.category.name }}</td>
+          <td><span class="badge badge-{{ tx.type }}">{{ tx.type|title }}</span></td>
+          <td class="{% if tx.type == 'income' %}text-success{% else %}text-danger{% endif %}" style="font-weight: 600;">
+            {{ '+' if tx.type == 'income' else '-' }}{{ format_money(tx.amount) }}
+          </td>
+          <td>{{ tx.transaction_date.isoformat() }}</td>
+          <td>{{ tx.payment_method }}</td>
+          <td>
+            <div style="display: flex; gap: 0.35rem;">
+              <button type="button" class="btn btn-outline btn-sm edit-tx-btn" title="Edit"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" class="btn btn-danger btn-sm delete-tx-btn" data-id="{{ tx.id }}" title="Delete"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted" style="text-align: center;">No transactions found matching your criteria.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Transaction Modal -->
+<div class="modal-backdrop" id="txModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <h3 class="card-title" id="txModalTitle">Add Transaction</h3>
+      <button type="button" class="btn btn-outline btn-sm" id="closeTxModal">&times;</button>
+    </div>
+    <form id="txForm">
+      <input type="hidden" id="txIdField" name="id">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" id="txTitle" name="title" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Amount ({{ currency_symbol }})</label>
+          <input type="number" id="txAmount" name="amount" step="0.01" min="0.01" class="form-control" required>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Type</label>
+          <select id="txType" name="type" class="form-control" required>
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select id="txCategory" name="category_id" class="form-control" required>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" data-type="{{ cat.type }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="txDate" name="transaction_date" value="{{ today }}" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select id="txPayment" name="payment_method" class="form-control">
+            {% for pm in payment_methods %}
+            <option value="{{ pm }}">{{ pm }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" id="txDescription" name="description" class="form-control">
+      </div>
+      <div class="form-group">
+        <label>Optional Notes</label>
+        <textarea id="txNotes" name="notes" rows="2" class="form-control"></textarea>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+        <button type="button" class="btn btn-outline" id="cancelTxModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Custom Category Modal -->
+<div class="modal-backdrop" id="catModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <h3 class="card-title">Create Custom Category</h3>
+      <button type="button" class="btn btn-outline btn-sm" id="closeCatModal">&times;</button>
+    </div>
+    <form id="catForm">
+      <div class="form-group">
+        <label>Category Name</label>
+        <input type="text" name="name" class="form-control" required placeholder="e.g., Pet Care">
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Type</label>
+          <select name="type" class="form-control" required>
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Color</label>
+          <input type="color" name="color" value="#4f46e5" class="form-control" style="height: 38px;">
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+        <button type="button" class="btn btn-outline" id="cancelCatModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Category</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/transactions.js') }}"></script>
+{% endblock %}

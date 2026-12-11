@@ -1,0 +1,48 @@
+{% extends "layouts/base.html" %}
+{% block title %}Log In{% endblock %}
+
+{% block auth_content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1.5rem;">
+      <div style="width: 38px; height: 38px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center;">
+        <i class="fa-solid fa-wallet"></i>
+      </div>
+      <div>
+        <h1 style="font-size: 1.25rem; font-weight: 700;">Expense Tracker</h1>
+        <p class="text-muted" style="font-size: 0.82rem;">Sign in to manage your finances</p>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" name="email" class="form-control" value="{{ email or '' }}" required autofocus>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" class="form-control" required>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; font-size: 0.85rem;">
+        <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+          <input type="checkbox" name="remember"> Remember me
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Log In</button>
+    </form>
+
+    <p class="text-muted" style="text-align: center; margin-top: 1.25rem; font-size: 0.875rem;">
+      Don't have an account? <a href="{{ url_for('auth.register') }}">Create one</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

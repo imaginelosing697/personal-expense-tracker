@@ -1,0 +1,82 @@
+{% extends "layouts/base.html" %}
+{% block title %}Savings Goals{% endblock %}
+{% block page_title %}Personal Savings Goals{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Create Savings Goal</h2>
+    </div>
+    <form method="POST" action="{{ url_for('goals.index') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label>Goal Name</label>
+        <input type="text" name="name" class="form-control" required placeholder="e.g., Buy a Laptop">
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Target Amount ({{ currency_symbol }})</label>
+          <input type="number" name="target_amount" step="0.01" min="0.01" class="form-control" required placeholder="60000">
+        </div>
+        <div class="form-group">
+          <label>Initial Saved ({{ currency_symbol }})</label>
+          <input type="number" name="current_amount" step="0.01" min="0" value="0" class="form-control">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Target Completion Date</label>
+        <input type="date" name="target_date" min="{{ today }}" class="form-control" required>
+      </div>
+      <button type="submit" class="btn btn-primary">Create Goal</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Active &amp; Completed Goals</h2>
+    </div>
+    {% if goals %}
+    <div style="display: grid; gap: 1rem;">
+      {% for g in goals %}
+      <div style="padding: 1rem; border: 1px solid var(--border-color); border-radius: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+          <div>
+            <strong>{{ g.name }}</strong>
+            {% if g.status == 'completed' %}
+            <span class="badge badge-income"><i class="fa-solid fa-check"></i> Completed</span>
+            {% endif %}
+          </div>
+          <span class="text-muted" style="font-size: 0.8rem;">Target: {{ g.target_date.isoformat() }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.4rem;">
+          <span>Saved: <strong>{{ format_money(g.current_amount) }}</strong> / {{ format_money(g.target_amount) }}</span>
+          <span>Remaining: <strong>{{ format_money(g.remaining_amount) }}</strong> ({{ g.progress_percent }}%)</span>
+        </div>
+        <div class="progress-track" style="margin-bottom: 0.75rem;">
+          <div class="progress-fill {% if g.status == 'completed' %}success{% endif %}" style="width: {{ g.progress_percent }}%;"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          {% if g.status != 'completed' %}
+          <form method="POST" action="{{ url_for('goals.contribute', goal_id=g.id) }}" style="display: flex; gap: 0.4rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" name="amount" step="0.01" min="0.01" placeholder="Add amount" class="form-control" style="width: 130px; padding: 0.35rem 0.5rem;" required>
+            <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+          </form>
+          {% else %}
+          <span class="text-success" style="font-size: 0.85rem;">Goal reached!</span>
+          {% endif %}
+          <form method="POST" action="{{ url_for('goals.delete', goal_id=g.id) }}" onsubmit="return confirm('Delete this savings goal?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted">No savings goals created yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

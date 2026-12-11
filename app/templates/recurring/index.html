@@ -1,0 +1,145 @@
+{% extends "layouts/base.html" %}
+{% block title %}Recurring Transactions{% endblock %}
+{% block page_title %}Recurring Transactions{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Schedule Recurring Transaction</h2>
+    </div>
+    <form method="POST" action="{{ url_for('recurring.index') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" name="title" class="form-control" required placeholder="e.g., Monthly Rent">
+        </div>
+        <div class="form-group">
+          <label>Amount ({{ currency_symbol }})</label>
+          <input type="number" name="amount" step="0.01" min="0.01" class="form-control" required>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Type</label>
+          <select name="type" id="recType" class="form-control" required>
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category_id" id="recCategory" class="form-control" required>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" data-type="{{ cat.type }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Frequency</label>
+          <select name="frequency" class="form-control" required>
+            {% for freq in frequencies %}
+            <option value="{{ freq }}">{{ freq|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Start Date</label>
+          <input type="date" name="start_date" value="{{ today }}" class="form-control" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Payment Method</label>
+        <select name="payment_method" class="form-control">
+          {% for pm in payment_methods %}
+          <option value="{{ pm }}">{{ pm }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" name="description" class="form-control" placeholder="Optional note">
+      </div>
+      <button type="submit" class="btn btn-primary">Create Recurring Rule</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Scheduled Rules</h2>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Freq</th>
+            <th>Amount</th>
+            <th>Next Run</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rules %}
+          <tr>
+            <td>
+              <div style="font-weight: 500;">{{ r.title }}</div>
+              <div class="text-muted" style="font-size: 0.78rem;">{{ r.category.name }}</div>
+            </td>
+            <td>{{ r.frequency|title }}</td>
+            <td class="{% if r.type == 'income' %}text-success{% else %}text-danger{% endif %}" style="font-weight: 600;">
+              {{ format_money(r.amount) }}
+            </td>
+            <td>{{ r.next_run_date.isoformat() }}</td>
+            <td>
+              <span class="badge {% if r.is_active %}badge-income{% else %}badge-warning{% endif %}">
+                {{ 'Active' if r.is_active else 'Paused' }}
+              </span>
+            </td>
+            <td>
+              <div style="display: flex; gap: 0.35rem;">
+                <form method="POST" action="{{ url_for('recurring.toggle', rule_id=r.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline btn-sm">{{ 'Pause' if r.is_active else 'Resume' }}</button>
+                </form>
+                <form method="POST" action="{{ url_for('recurring.delete', rule_id=r.id) }}" onsubmit="return confirm('Delete this recurring rule?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-muted" style="text-align: center;">No recurring transactions configured.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const recType = document.getElementById("recType");
+    const recCat = document.getElementById("recCategory");
+    const sync = () => {
+      let first = null;
+      Array.from(recCat.options).forEach((o) => {
+        const ok = o.dataset.type === recType.value;
+        o.hidden = !ok;
+        o.disabled = !ok;
+        if (ok && !first) first = o;
+      });
+      if (first) recCat.value = first.value;
+    };
+    sync();
+    recType.addEventListener("change", sync);
+  });
+</script>
+{% endblock %}

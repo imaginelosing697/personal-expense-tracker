@@ -1,0 +1,200 @@
+{% extends "layouts/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Financial Dashboard{% endblock %}
+
+{% block content %}
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem;">
+  <form method="GET" action="{{ url_for('dashboard.index') }}" style="display: flex; gap: 0.5rem; align-items: center;">
+    <select name="month" class="form-control" style="width: auto;" onchange="this.form.submit()">
+      {% for m in range(1, 13) %}
+      <option value="{{ m }}" {% if m == month %}selected{% endif %}>Month {{ m }}</option>
+      {% endfor %}
+    </select>
+    <input type="number" name="year" value="{{ year }}" min="2000" max="2100" class="form-control" style="width: 95px;" onchange="this.form.submit()">
+  </form>
+  <button type="button" class="btn btn-primary" id="openQuickTxModal">
+    <i class="fa-solid fa-plus"></i> Add Transaction
+  </button>
+</div>
+
+{% if summary.cards.budget_status == 'exceeded' %}
+<div class="alert alert-danger">
+  <i class="fa-solid fa-triangle-exclamation"></i>
+  <strong>Budget Exceeded:</strong> You have spent {{ format_money(summary.cards.total_expenses) }} against your {{ format_money(summary.cards.monthly_budget) }} monthly budget ({{ summary.cards.budget_utilization }}%).
+</div>
+{% elif summary.cards.budget_status == 'warning' %}
+<div class="alert alert-warning">
+  <i class="fa-solid fa-circle-exclamation"></i>
+  <strong>Budget Warning:</strong> You have used {{ summary.cards.budget_utilization }}% of your monthly budget.
+</div>
+{% endif %}
+
+<!-- 6 Financial Summary Cards -->
+<div class="grid-cards">
+  <div class="card stat-card">
+    <div class="stat-label"><span>Total Balance</span><i class="fa-solid fa-landmark text-muted"></i></div>
+    <div class="stat-value" id="cardBalance">{{ format_money(summary.cards.total_balance) }}</div>
+    <div class="stat-sub">All-time net balance</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Total Income</span><i class="fa-solid fa-arrow-trend-up text-success"></i></div>
+    <div class="stat-value text-success" id="cardIncome">{{ format_money(summary.cards.total_income) }}</div>
+    <div class="stat-sub">Selected month</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Total Expenses</span><i class="fa-solid fa-arrow-trend-down text-danger"></i></div>
+    <div class="stat-value text-danger" id="cardExpenses">{{ format_money(summary.cards.total_expenses) }}</div>
+    <div class="stat-sub">Selected month</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Total Savings</span><i class="fa-solid fa-piggy-bank text-muted"></i></div>
+    <div class="stat-value" id="cardSavings">{{ format_money(summary.cards.total_savings) }}</div>
+    <div class="stat-sub">Income − Expenses</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Monthly Budget</span><i class="fa-solid fa-bullseye text-muted"></i></div>
+    <div class="stat-value" id="cardBudget">{{ format_money(summary.cards.monthly_budget) }}</div>
+    <div class="stat-sub" id="cardUtilText">{{ summary.cards.budget_utilization }}% utilized</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Remaining Budget</span><i class="fa-solid fa-shield-halved text-muted"></i></div>
+    <div class="stat-value {% if summary.cards.remaining_budget < 0 %}text-danger{% endif %}" id="cardRemaining">{{ format_money(summary.cards.remaining_budget) }}</div>
+    <div class="progress-track" style="margin-top: 0.25rem;">
+      <div class="progress-fill {{ summary.cards.budget_status }}" id="budgetProgressBar" style="width: {{ [summary.cards.budget_utilization, 100]|min }}%;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Income vs Expenses (6 Months)</h2>
+    </div>
+    <div class="chart-container">
+      <canvas id="incomeExpenseChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Category-wise Expenses</h2>
+    </div>
+    <div class="chart-container">
+      <canvas id="categoryPieChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Transactions</h2>
+    <a href="{{ url_for('transactions.index') }}" class="btn btn-outline btn-sm">View All</a>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Type</th>
+          <th>Date</th>
+          <th>Payment</th>
+          <th>Amount</th>
+        </tr>
+      </thead>
+      <tbody id="recentTxBody">
+        {% for tx in summary.recent_transactions %}
+        <tr>
+          <td style="font-weight: 500;">{{ tx.title }}</td>
+          <td><i class="fa-solid {{ tx.category_icon }}" style="color: {{ tx.category_color }};"></i> {{ tx.category_name }}</td>
+          <td><span class="badge badge-{{ tx.type }}">{{ tx.type|title }}</span></td>
+          <td>{{ tx.transaction_date }}</td>
+          <td>{{ tx.payment_method }}</td>
+          <td class="{% if tx.type == 'income' %}text-success{% else %}text-danger{% endif %}" style="font-weight: 600;">
+            {{ '+' if tx.type == 'income' else '-' }}{{ format_money(tx.amount) }}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted" style="text-align: center;">No transactions recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Quick Add Transaction Modal -->
+<div class="modal-backdrop" id="quickTxModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <h3 class="card-title">Add Transaction</h3>
+      <button type="button" class="btn btn-outline btn-sm" id="closeQuickTxModal">&times;</button>
+    </div>
+    <form id="quickTxForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" name="title" class="form-control" required placeholder="e.g., Grocery Shopping">
+        </div>
+        <div class="form-group">
+          <label>Amount ({{ currency_symbol }})</label>
+          <input type="number" name="amount" step="0.01" min="0.01" class="form-control" required>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Type</label>
+          <select name="type" id="quickTxType" class="form-control" required>
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category_id" id="quickTxCategory" class="form-control" required>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" data-type="{{ cat.type }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" name="transaction_date" value="{{ today }}" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select name="payment_method" class="form-control">
+            {% for pm in payment_methods %}
+            <option value="{{ pm }}">{{ pm }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" name="description" class="form-control" placeholder="Optional short description">
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <textarea name="notes" rows="2" class="form-control" placeholder="Optional notes"></textarea>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+        <button type="button" class="btn btn-outline" id="cancelQuickTxBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Transaction</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.DASHBOARD_INIT = {{ summary|tojson }};
+  window.CURRENCY_SYMBOL = {{ currency_symbol|tojson }};
+  window.DASH_MONTH = {{ month }};
+  window.DASH_YEAR = {{ year }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

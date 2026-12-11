@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ current_user.theme if current_user.is_authenticated else 'light' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Expense Tracker{% endblock %} | Personal Finance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  {% if current_user.is_authenticated %}
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon"><i class="fa-solid fa-wallet"></i></div>
+        <span>Expense Tracker</span>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="{{ url_for('dashboard.index') }}" class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+          <i class="fa-solid fa-chart-pie"></i> Dashboard
+        </a>
+        <a href="{{ url_for('transactions.index') }}" class="nav-link {% if request.endpoint == 'transactions.index' %}active{% endif %}">
+          <i class="fa-solid fa-right-left"></i> Transactions
+        </a>
+        <a href="{{ url_for('budgets.index') }}" class="nav-link {% if request.endpoint == 'budgets.index' %}active{% endif %}">
+          <i class="fa-solid fa-bullseye"></i> Budgets
+        </a>
+        <a href="{{ url_for('analytics.index') }}" class="nav-link {% if request.endpoint == 'analytics.index' %}active{% endif %}">
+          <i class="fa-solid fa-chart-line"></i> Analytics
+        </a>
+        <a href="{{ url_for('goals.index') }}" class="nav-link {% if request.endpoint == 'goals.index' %}active{% endif %}">
+          <i class="fa-solid fa-piggy-bank"></i> Savings Goals
+        </a>
+        <a href="{{ url_for('recurring.index') }}" class="nav-link {% if request.endpoint == 'recurring.index' %}active{% endif %}">
+          <i class="fa-solid fa-repeat"></i> Recurring
+        </a>
+        <a href="{{ url_for('reports.index') }}" class="nav-link {% if request.endpoint == 'reports.index' %}active{% endif %}">
+          <i class="fa-solid fa-file-export"></i> Reports
+        </a>
+        <a href="{{ url_for('settings.index') }}" class="nav-link {% if request.endpoint == 'settings.index' %}active{% endif %}">
+          <i class="fa-solid fa-gear"></i> Settings
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.2rem;">{{ current_user.full_name }}</div>
+        <div class="text-muted" style="font-size: 0.75rem; margin-bottom: 0.75rem; word-break: break-all;">{{ current_user.email }}</div>
+        <form action="{{ url_for('auth.logout') }}" method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline btn-sm" style="width: 100%;">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> Log out
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <h1 class="topbar-title">{% block page_title %}Dashboard{% endblock %}</h1>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle Theme">
+            <i class="fa-solid {% if current_user.theme == 'dark' %}fa-sun{% else %}fa-moon{% endif %}"></i>
+          </button>
+          <div class="notif-wrapper">
+            <button type="button" class="icon-btn" id="notifBtn" title="Notifications">
+              <i class="fa-regular fa-bell"></i>
+              {% if unread_notifications_count > 0 %}
+              <span class="notif-badge" id="notifBadge">{{ unread_notifications_count }}</span>
+              {% endif %}
+            </button>
+            <div class="notif-dropdown" id="notifDropdown">
+              <div style="padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                <strong style="font-size: 0.85rem;">Notifications</strong>
+                <button type="button" id="markAllReadBtn" class="btn btn-outline btn-sm">Mark all read</button>
+              </div>
+              {% if recent_notifications %}
+                {% for n in recent_notifications %}
+                <div class="notif-item {% if not n.is_read %}unread{% endif %}">
+                  <div style="font-weight: 600;">{{ n.title }}</div>
+                  <div class="text-muted" style="font-size: 0.8rem;">{{ n.message }}</div>
+                </div>
+                {% endfor %}
+              {% else %}
+                <div class="notif-item text-muted">No notifications yet.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content-wrapper">
+        <div id="toast-container"></div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% else %}
+    {% block auth_content %}{% endblock %}
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

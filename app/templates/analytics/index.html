@@ -1,0 +1,76 @@
+{% extends "layouts/base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Financial Analytics &amp; Insights{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 1.25rem;">
+  <form method="GET" action="{{ url_for('analytics.index') }}" style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label>Start Date</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label>End Date</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control">
+    </div>
+    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filter Range</button>
+  </form>
+</div>
+
+<!-- Expense & Income Analytics Summary -->
+<div class="grid-cards">
+  <div class="card stat-card">
+    <div class="stat-label"><span>Daily Expenses (Today)</span></div>
+    <div class="stat-value text-danger">{{ format_money(data.summary.daily_expenses) }}</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Weekly Expenses (7 Days)</span></div>
+    <div class="stat-value text-danger">{{ format_money(data.summary.weekly_expenses) }}</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Monthly Expenses</span></div>
+    <div class="stat-value text-danger">{{ format_money(data.summary.monthly_expenses) }}</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Yearly Expenses</span></div>
+    <div class="stat-value text-danger">{{ format_money(data.summary.yearly_expenses) }}</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Monthly / Yearly Income</span></div>
+    <div class="stat-value text-success">{{ format_money(data.summary.monthly_income) }}</div>
+    <div class="stat-sub">Yearly: {{ format_money(data.summary.yearly_income) }}</div>
+  </div>
+  <div class="card stat-card">
+    <div class="stat-label"><span>Avg Daily Spending</span></div>
+    <div class="stat-value">{{ format_money(data.summary.avg_daily_spending) }}</div>
+    <div class="stat-sub">Top: {{ data.summary.highest_category.name }} ({{ format_money(data.summary.highest_category.amount) }})</div>
+  </div>
+</div>
+
+<!-- 4 Chart.js Visualizations: Pie, Bar, Line, Doughnut -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Category-wise Expenditure (Pie)</h2></div>
+    <div class="chart-container"><canvas id="expensePieChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Monthly Income vs Expenses (Bar)</h2></div>
+    <div class="chart-container"><canvas id="monthlyBarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Daily Spending Trend (Line)</h2></div>
+    <div class="chart-container"><canvas id="spendingLineChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Budget Utilisation &amp; Income Sources (Doughnut)</h2></div>
+    <div class="chart-container"><canvas id="budgetDoughnutChart"></canvas></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ANALYTICS_DATA = {{ data|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+{% endblock %}

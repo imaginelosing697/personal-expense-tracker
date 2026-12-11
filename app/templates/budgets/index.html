@@ -1,0 +1,122 @@
+{% extends "layouts/base.html" %}
+{% block title %}Budgets{% endblock %}
+{% block page_title %}Monthly Budget Management{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <!-- Set Budget Form -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Set Monthly or Category Budget</h2>
+    </div>
+    <form method="POST" action="{{ url_for('budgets.index', month=month, year=year) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Month</label>
+          <select name="month" class="form-control">
+            {% for m in range(1, 13) %}
+            <option value="{{ m }}" {% if m == month %}selected{% endif %}>Month {{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Year</label>
+          <input type="number" name="year" value="{{ year }}" min="2000" max="2100" class="form-control" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Scope (Overall or Specific Category)</label>
+        <select name="category_id" class="form-control">
+          <option value="">Overall Monthly Budget</option>
+          {% for cat in expense_categories %}
+          <option value="{{ cat.id }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Budget Limit ({{ currency_symbol }})</label>
+        <input type="number" name="amount" step="0.01" min="0.01" class="form-control" required placeholder="e.g., 15000">
+      </div>
+      <button type="submit" class="btn btn-primary">Save Budget</button>
+    </form>
+  </div>
+
+  <!-- Overall Budget Status -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Overall Monthly Budget ({{ month }}/{{ year }})</h2>
+      <form method="GET" action="{{ url_for('budgets.index') }}" style="display: flex; gap: 0.4rem;">
+        <select name="month" class="form-control" style="width: auto;" onchange="this.form.submit()">
+          {% for m in range(1, 13) %}
+          <option value="{{ m }}" {% if m == month %}selected{% endif %}>M{{ m }}</option>
+          {% endfor %}
+        </select>
+        <input type="number" name="year" value="{{ year }}" class="form-control" style="width: 82px;" onchange="this.form.submit()">
+      </form>
+    </div>
+    {% if summary.overall %}
+      {% set ov = summary.overall %}
+      {% if ov.status == 'exceeded' %}
+      <div class="alert alert-danger"><i class="fa-solid fa-triangle-exclamation"></i> Budget exceeded! ({{ ov.utilization_pct }}%)</div>
+      {% elif ov.status == 'warning' %}
+      <div class="alert alert-warning"><i class="fa-solid fa-circle-exclamation"></i> Approaching limit ({{ ov.utilization_pct }}% used).</div>
+      {% endif %}
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1rem;">
+        <div><div class="text-muted" style="font-size: 0.8rem;">Monthly Budget</div><strong>{{ format_money(ov.amount) }}</strong></div>
+        <div><div class="text-muted" style="font-size: 0.8rem;">Current Expenses</div><strong class="text-danger">{{ format_money(ov.spent) }}</strong></div>
+        <div><div class="text-muted" style="font-size: 0.8rem;">Remaining</div><strong class="{% if ov.remaining < 0 %}text-danger{% else %}text-success{% endif %}">{{ format_money(ov.remaining) }}</strong></div>
+      </div>
+      <div class="progress-track" style="height: 14px; margin-bottom: 0.5rem;">
+        <div class="progress-fill {{ ov.status }}" style="width: {{ [ov.utilization_pct, 100]|min }}%;"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span class="text-muted" style="font-size: 0.85rem;">{{ ov.utilization_pct }}% utilized</span>
+        <form method="POST" action="{{ url_for('budgets.delete', budget_id=ov.id) }}" onsubmit="return confirm('Remove overall budget?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline btn-sm">Remove</button>
+        </form>
+      </div>
+    {% else %}
+      <p class="text-muted">No overall monthly budget set for {{ month }}/{{ year }}. Use the form to set one.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Category-wise Budgets -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Category-wise Budgets</h2>
+  </div>
+  {% if summary.categories %}
+  <div style="display: grid; gap: 1rem;">
+    {% for c in summary.categories %}
+    <div style="padding: 0.9rem; border: 1px solid var(--border-color); border-radius: 10px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+        <div style="font-weight: 600;">
+          <i class="fa-solid {{ c.category_icon }}" style="color: {{ c.category_color }};"></i> {{ c.category_name }}
+          {% if c.status == 'exceeded' %}
+            <span class="badge badge-expense">Exceeded ({{ c.utilization_pct }}%)</span>
+          {% elif c.status == 'warning' %}
+            <span class="badge badge-warning">Warning ({{ c.utilization_pct }}%)</span>
+          {% endif %}
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <span style="font-size: 0.875rem;">{{ format_money(c.spent) }} / <strong>{{ format_money(c.amount) }}</strong> (Rem: {{ format_money(c.remaining) }})</span>
+          <form method="POST" action="{{ url_for('budgets.delete', budget_id=c.id) }}" onsubmit="return confirm('Delete this category budget?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+          </form>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill {{ c.status }}" style="width: {{ [c.utilization_pct, 100]|min }}%;"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-muted">No category-wise budgets configured for this month.</p>
+  {% endif %}
+</div>
+{% endblock %}
